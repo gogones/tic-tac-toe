@@ -1,7 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TicTacToeGame } from "./tic-tac-toe-game";
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
 
 function getCell(row: number, col: number) {
   return screen.getByRole("button", {
@@ -274,5 +278,178 @@ describe("TicTacToeGame — Ticket 03: New Game reset", () => {
     expect(screen.getByRole("status")).toHaveTextContent(/player x/i);
     expect(getCell(1, 1)).toHaveAccessibleName("Row 1, Column 1, empty");
     expect(getCell(1, 1)).not.toHaveAttribute("aria-disabled", "true");
+  });
+});
+
+function getScoreValue(label: string) {
+  const scoreboard = screen.getByRole("region", { name: /scoreboard/i });
+  const item = within(scoreboard).getByText(label).closest("[data-score-item]");
+  if (!item) {
+    throw new Error(`Missing scoreboard item for ${label}`);
+  }
+  return item;
+}
+
+describe("TicTacToeGame — Ticket 04: scoreboard and persistence", () => {
+  it("starts with X wins, O wins, and Draws all at 0", () => {
+    render(<TicTacToeGame />);
+
+    expect(getScoreValue("X wins")).toHaveTextContent("0");
+    expect(getScoreValue("O wins")).toHaveTextContent("0");
+    expect(getScoreValue("Draws")).toHaveTextContent("0");
+  });
+
+  it("increments scores once per round and preserves them across New Game", async () => {
+    const user = userEvent.setup();
+    render(<TicTacToeGame />);
+
+    // Round 1: X wins row 1
+    await playMoves(user, [
+      [1, 1],
+      [2, 1],
+      [1, 2],
+      [2, 2],
+      [1, 3],
+    ]);
+    // Extra clicks on locked cells must not double-count
+    await user.click(getCell(3, 3));
+    await user.click(getCell(1, 1));
+    expect(getScoreValue("X wins")).toHaveTextContent("1");
+    expect(getScoreValue("O wins")).toHaveTextContent("0");
+    expect(getScoreValue("Draws")).toHaveTextContent("0");
+
+    await user.click(screen.getByRole("button", { name: /^new game$/i }));
+    expect(getScoreValue("X wins")).toHaveTextContent("1");
+
+    // Round 2: O wins col 2
+    await playMoves(user, [
+      [1, 1],
+      [1, 2],
+      [1, 3],
+      [2, 2],
+      [3, 1],
+      [3, 2],
+    ]);
+    expect(getScoreValue("X wins")).toHaveTextContent("1");
+    expect(getScoreValue("O wins")).toHaveTextContent("1");
+    expect(getScoreValue("Draws")).toHaveTextContent("0");
+
+    await user.click(screen.getByRole("button", { name: /^new game$/i }));
+
+    // Round 3: Draw
+    await playMoves(user, [
+      [1, 1],
+      [1, 2],
+      [1, 3],
+      [2, 3],
+      [2, 1],
+      [3, 1],
+      [2, 2],
+      [3, 3],
+      [3, 2],
+    ]);
+    expect(getScoreValue("X wins")).toHaveTextContent("1");
+    expect(getScoreValue("O wins")).toHaveTextContent("1");
+    expect(getScoreValue("Draws")).toHaveTextContent("1");
+  });
+
+  it("persists scores across unmount and remount while resetting the board fresh", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<TicTacToeGame />);
+
+    await playMoves(user, [
+      [1, 1],
+      [2, 1],
+      [1, 2],
+      [2, 2],
+      [1, 3],
+    ]);
+    expect(getScoreValue("X wins")).toHaveTextContent("1");
+    unmount();
+
+    render(<TicTacToeGame />);
+    expect(getScoreValue("X wins")).toHaveTextContent("1");
+    expect(getScoreValue("O wins")).toHaveTextContent("0");
+    expect(getScoreValue("Draws")).toHaveTextContent("0");
+    expect(getCell(1, 1)).toHaveAccessibleName("Row 1, Column 1, empty");
+    expect(screen.getByRole("status")).toHaveTextContent(/player x/i);
+  });
+
+  it("Reset Scores zeroes counts and storage without clearing the active board or turn", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<TicTacToeGame />);
+
+    await playMoves(user, [
+      [1, 1],
+      [2, 1],
+      [1, 2],
+      [2, 2],
+      [1, 3],
+    ]);
+    await user.click(screen.getByRole("button", { name: /^new game$/i }));
+    await playMoves(user, [[2, 2]]);
+    expect(screen.getByRole("status")).toHaveTextContent(/player o/i);
+    expect(getScoreValue("X wins")).toHaveTextContent("1");
+
+    await user.click(screen.getByRole("button", { name: /^reset scores$/i }));
+
+    expect(getScoreValue("X wins")).toHaveTextContent("0");
+    expect(getScoreValue("O wins")).toHaveTextContent("0");
+    expect(getScoreValue("Draws")).toHaveTextContent("0");
+    expect(getCell(2, 2)).toHaveAccessibleName("Row 2, Column 2, X");
+    expect(screen.getByRole("status")).toHaveTextContent(/player o/i);
+
+    unmount();
+    render(<TicTacToeGame />);
+    expect(getScoreValue("X wins")).toHaveTextContent("0");
+  });
+
+  it("falls back safely to zeroes when localStorage contains corrupt JSON or invalid shapes", () => {
+    window.localStorage.setItem("tic-tac-toe:scores:v1", "{bad-json");
+    const { unmount } = render(<TicTacToeGame />);
+    expect(getScoreValue("X wins")).toHaveTextContent("0");
+    expect(getScoreValue("O wins")).toHaveTextContent("0");
+    expect(getScoreValue("Draws")).toHaveTextContent("0");
+    unmount();
+
+    window.localStorage.setItem(
+      "tic-tac-toe:scores:v1",
+      JSON.stringify({ xWins: -2, oWins: "3", draws: 1.5 }),
+    );
+    render(<TicTacToeGame />);
+    expect(getScoreValue("X wins")).toHaveTextContent("0");
+    expect(getScoreValue("O wins")).toHaveTextContent("0");
+    expect(getScoreValue("Draws")).toHaveTextContent("0");
+  });
+
+  it("works gracefully when localStorage throws", async () => {
+    const getSpy = vi
+      .spyOn(Storage.prototype, "getItem")
+      .mockImplementation(() => {
+        throw new Error("storage unavailable");
+      });
+    const setSpy = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new Error("storage full");
+      });
+
+    try {
+      const user = userEvent.setup();
+      render(<TicTacToeGame />);
+
+      expect(getScoreValue("X wins")).toHaveTextContent("0");
+      await playMoves(user, [
+        [1, 1],
+        [2, 1],
+        [1, 2],
+        [2, 2],
+        [1, 3],
+      ]);
+      expect(getScoreValue("X wins")).toHaveTextContent("1");
+    } finally {
+      getSpy.mockRestore();
+      setSpy.mockRestore();
+    }
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { useState, useSyncExternalStore } from "react";
+import { RotateCcw, Trash2 } from "lucide-react";
 import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,12 +13,21 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
 import {
   type CellValue,
   createEmptyBoard,
   evaluateBoard,
   type Player,
 } from "@/lib/game-rules";
+import {
+  getServerScoresSnapshot,
+  readScoresSnapshot,
+  type Scores,
+  subscribeScores,
+  writeScores,
+  ZERO_SCORES,
+} from "@/lib/score-storage";
 import { PlayerMark } from "./player-mark";
 
 function getCellLabel(index: number, value: CellValue): string {
@@ -30,9 +39,21 @@ function getCellLabel(index: number, value: CellValue): string {
 export function TicTacToeGame() {
   const [board, setBoard] = useState<CellValue[]>(createEmptyBoard);
   const [currentPlayer, setCurrentPlayer] = useState<Player>("X");
+  const [fallbackScores, setFallbackScores] = useState<Scores | null>(null);
+  const storedScores = useSyncExternalStore(
+    subscribeScores,
+    readScoresSnapshot,
+    getServerScoresSnapshot,
+  );
+  const scores = fallbackScores ?? storedScores;
 
   const outcome = evaluateBoard(board);
   const gameOver = outcome.status !== "playing";
+
+  function persistScores(nextScores: Scores) {
+    const persisted = writeScores(nextScores);
+    setFallbackScores(persisted ? null : nextScores);
+  }
 
   function handleCellClick(index: number) {
     if (board[index] !== null || gameOver) {
@@ -41,13 +62,33 @@ export function TicTacToeGame() {
 
     const nextBoard = [...board];
     nextBoard[index] = currentPlayer;
+    const nextOutcome = evaluateBoard(nextBoard);
     setBoard(nextBoard);
+
+    if (nextOutcome.status === "won") {
+      const nextScores =
+        nextOutcome.winner === "X"
+          ? { ...scores, xWins: scores.xWins + 1 }
+          : { ...scores, oWins: scores.oWins + 1 };
+      persistScores(nextScores);
+      return;
+    }
+
+    if (nextOutcome.status === "draw") {
+      persistScores({ ...scores, draws: scores.draws + 1 });
+      return;
+    }
+
     setCurrentPlayer(currentPlayer === "X" ? "O" : "X");
   }
 
   function handleNewGame() {
     setBoard(createEmptyBoard());
     setCurrentPlayer("X");
+  }
+
+  function handleResetScores() {
+    persistScores(ZERO_SCORES);
   }
 
   const winningSet =
@@ -128,12 +169,64 @@ export function TicTacToeGame() {
             );
           })}
         </div>
+
+        <Separator />
+
+        <section
+          aria-label="Scoreboard"
+          className="grid grid-cols-3 gap-2 text-center"
+        >
+          <div
+            data-score-item="x"
+            className="flex flex-col gap-0.5 rounded-lg bg-player-x-soft px-3 py-2"
+          >
+            <span className="text-xs font-medium text-player-x">X wins</span>
+            <span className="font-mono text-xl font-semibold tabular-nums text-player-x">
+              {scores.xWins}
+            </span>
+          </div>
+          <div
+            data-score-item="draws"
+            className="flex flex-col gap-0.5 rounded-lg bg-muted/70 px-3 py-2"
+          >
+            <span className="text-xs font-medium text-muted-foreground">
+              Draws
+            </span>
+            <span className="font-mono text-xl font-semibold tabular-nums text-foreground">
+              {scores.draws}
+            </span>
+          </div>
+          <div
+            data-score-item="o"
+            className="flex flex-col gap-0.5 rounded-lg bg-player-o-soft px-3 py-2"
+          >
+            <span className="text-xs font-medium text-player-o">O wins</span>
+            <span className="font-mono text-xl font-semibold tabular-nums text-player-o">
+              {scores.oWins}
+            </span>
+          </div>
+        </section>
       </CardContent>
 
-      <CardFooter className="justify-center">
-        <Button type="button" onClick={handleNewGame} size="lg" className="w-full sm:w-auto">
+      <CardFooter className="flex-col gap-2 sm:flex-row sm:justify-between">
+        <Button
+          type="button"
+          onClick={handleNewGame}
+          size="lg"
+          className="w-full sm:w-auto"
+        >
           <RotateCcw data-icon="inline-start" aria-hidden="true" />
           New Game
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={handleResetScores}
+          size="lg"
+          className="w-full sm:w-auto"
+        >
+          <Trash2 data-icon="inline-start" aria-hidden="true" />
+          Reset Scores
         </Button>
       </CardFooter>
     </Card>
