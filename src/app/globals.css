@@ -26,6 +26,12 @@
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
+  --color-player-x: var(--player-x);
+  --color-player-x-soft: var(--player-x-soft);
+  --color-player-o: var(--player-o);
+  --color-player-o-soft: var(--player-o-soft);
+  --color-win-surface: var(--win-surface);
+  --color-win-ring: var(--win-ring);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
@@ -81,6 +87,12 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  --player-x: oklch(0.546 0.215 262.881);
+  --player-x-soft: oklch(0.945 0.032 262.881);
+  --player-o: oklch(0.586 0.222 17.585);
+  --player-o-soft: oklch(0.952 0.032 17.585);
+  --win-surface: oklch(0.956 0.055 154.5);
+  --win-ring: oklch(0.627 0.165 154.5);
 }
 
 .dark {
@@ -115,6 +127,12 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+  --player-x: oklch(0.715 0.175 262.881);
+  --player-x-soft: oklch(0.28 0.065 262.881);
+  --player-o: oklch(0.735 0.175 17.585);
+  --player-o-soft: oklch(0.285 0.065 17.585);
+  --win-surface: oklch(0.29 0.065 154.5);
+  --win-ring: oklch(0.72 0.15 154.5);
 }
 
 @layer base {
@@ -126,5 +144,22 @@
   }
   html {
     @apply font-sans;
+  }
+}
+
+@keyframes mark-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.mark-enter {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: mark-pop 180ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
   }
 }
