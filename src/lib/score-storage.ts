@@ -12,8 +12,16 @@ export const ZERO_SCORES: Scores = {
   draws: 0,
 };
 
-let cachedRaw: string | null | undefined;
-let cachedScores: Scores = ZERO_SCORES;
+type ScoreCache =
+  | { initialized: false }
+  | { initialized: true; raw: string | null; scores: Scores };
+
+type StorageFallback =
+  | { kind: "read-error"; scores: Scores }
+  | { kind: "write-error"; rawAtFailure: string | null; scores: Scores };
+
+let cache: ScoreCache = { initialized: false };
+let fallback: StorageFallback | null = null;
 const listeners = new Set<() => void>();
 
 function isValidCount(value: unknown): value is number {
@@ -67,16 +75,24 @@ export function readScoresSnapshot(): Scores {
   try {
     raw = window.localStorage.getItem(SCORE_STORAGE_KEY);
   } catch {
-    return ZERO_SCORES;
+    return fallback?.scores ?? ZERO_SCORES;
   }
 
-  if (raw === cachedRaw) {
-    return cachedScores;
+  if (fallback?.kind === "write-error" && raw === fallback.rawAtFailure) {
+    return fallback.scores;
   }
 
-  cachedRaw = raw;
-  cachedScores = parseScores(raw);
-  return cachedScores;
+  if (fallback !== null) {
+    fallback = null;
+  }
+
+  if (cache.initialized && raw === cache.raw) {
+    return cache.scores;
+  }
+
+  const scores = parseScores(raw);
+  cache = { initialized: true, raw, scores };
+  return scores;
 }
 
 function emitChange() {
@@ -85,21 +101,36 @@ function emitChange() {
   }
 }
 
-export function writeScores(scores: Scores): boolean {
+export function writeScores(scores: Scores): void {
   if (typeof window === "undefined") {
-    return false;
+    return;
   }
 
+  const raw = JSON.stringify(scores);
+
   try {
-    const raw = JSON.stringify(scores);
     window.localStorage.setItem(SCORE_STORAGE_KEY, raw);
-    cachedRaw = raw;
-    cachedScores = scores;
-    emitChange();
-    return true;
+    cache = { initialized: true, raw, scores };
+
+    try {
+      window.localStorage.getItem(SCORE_STORAGE_KEY);
+      fallback = null;
+    } catch {
+      fallback = { kind: "read-error", scores };
+    }
   } catch {
-    return false;
+    let rawAtFailure: string | null;
+    try {
+      rawAtFailure = window.localStorage.getItem(SCORE_STORAGE_KEY);
+    } catch {
+      fallback = { kind: "read-error", scores };
+      emitChange();
+      return;
+    }
+    fallback = { kind: "write-error", rawAtFailure, scores };
   }
+
+  emitChange();
 }
 
 export function subscribeScores(listener: () => void): () => void {
@@ -107,7 +138,8 @@ export function subscribeScores(listener: () => void): () => void {
 
   function handleStorage(event: StorageEvent) {
     if (event.key === SCORE_STORAGE_KEY || event.key === null) {
-      cachedRaw = undefined;
+      cache = { initialized: false };
+      fallback = null;
       listener();
     }
   }
@@ -118,6 +150,10 @@ export function subscribeScores(listener: () => void): () => void {
 
   return () => {
     listeners.delete(listener);
+    if (listeners.size === 0) {
+      cache = { initialized: false };
+      fallback = null;
+    }
     if (typeof window !== "undefined") {
       window.removeEventListener("storage", handleStorage);
     }

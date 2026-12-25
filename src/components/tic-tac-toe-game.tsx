@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +30,51 @@ import {
 } from "@/lib/score-storage";
 import { PlayerMark } from "./player-mark";
 
+type GameState = {
+  board: CellValue[];
+  currentPlayer: Player;
+};
+
+type ScoreItemConfig = {
+  key: keyof Scores;
+  id: string;
+  label: string;
+  containerClass: string;
+  labelClass: string;
+  valueClass: string;
+};
+
+const SCORE_ITEMS: readonly ScoreItemConfig[] = [
+  {
+    key: "xWins",
+    id: "x",
+    label: "X wins",
+    containerClass: "bg-player-x-soft",
+    labelClass: "text-player-x",
+    valueClass: "text-player-x",
+  },
+  {
+    key: "draws",
+    id: "draws",
+    label: "Draws",
+    containerClass: "bg-muted/70",
+    labelClass: "text-muted-foreground",
+    valueClass: "text-foreground",
+  },
+  {
+    key: "oWins",
+    id: "o",
+    label: "O wins",
+    containerClass: "bg-player-o-soft",
+    labelClass: "text-player-o",
+    valueClass: "text-player-o",
+  },
+];
+
+function createInitialGame(): GameState {
+  return { board: createEmptyBoard(), currentPlayer: "X" };
+}
+
 function getCellLabel(index: number, value: CellValue): string {
   const row = Math.floor(index / 3) + 1;
   const col = (index % 3) + 1;
@@ -37,58 +82,66 @@ function getCellLabel(index: number, value: CellValue): string {
 }
 
 export function TicTacToeGame() {
-  const [board, setBoard] = useState<CellValue[]>(createEmptyBoard);
-  const [currentPlayer, setCurrentPlayer] = useState<Player>("X");
-  const [fallbackScores, setFallbackScores] = useState<Scores | null>(null);
-  const storedScores = useSyncExternalStore(
+  const [game, setGame] = useState<GameState>(createInitialGame);
+  const gameRef = useRef<GameState>(game);
+  const scores = useSyncExternalStore(
     subscribeScores,
     readScoresSnapshot,
     getServerScoresSnapshot,
   );
-  const scores = fallbackScores ?? storedScores;
 
-  const outcome = evaluateBoard(board);
+  const outcome = evaluateBoard(game.board);
   const gameOver = outcome.status !== "playing";
 
-  function persistScores(nextScores: Scores) {
-    const persisted = writeScores(nextScores);
-    setFallbackScores(persisted ? null : nextScores);
-  }
-
   function handleCellClick(index: number) {
-    if (board[index] !== null || gameOver) {
+    const current = gameRef.current;
+    if (
+      current.board[index] !== null ||
+      evaluateBoard(current.board).status !== "playing"
+    ) {
       return;
     }
 
-    const nextBoard = [...board];
-    nextBoard[index] = currentPlayer;
+    const nextBoard = [...current.board];
+    nextBoard[index] = current.currentPlayer;
     const nextOutcome = evaluateBoard(nextBoard);
-    setBoard(nextBoard);
+    const nextGame: GameState = {
+      board: nextBoard,
+      currentPlayer:
+        nextOutcome.status === "playing"
+          ? current.currentPlayer === "X"
+            ? "O"
+            : "X"
+          : current.currentPlayer,
+    };
+
+    gameRef.current = nextGame;
+    setGame(nextGame);
 
     if (nextOutcome.status === "won") {
-      const nextScores =
+      const latestScores = readScoresSnapshot();
+      writeScores(
         nextOutcome.winner === "X"
-          ? { ...scores, xWins: scores.xWins + 1 }
-          : { ...scores, oWins: scores.oWins + 1 };
-      persistScores(nextScores);
+          ? { ...latestScores, xWins: latestScores.xWins + 1 }
+          : { ...latestScores, oWins: latestScores.oWins + 1 },
+      );
       return;
     }
 
     if (nextOutcome.status === "draw") {
-      persistScores({ ...scores, draws: scores.draws + 1 });
-      return;
+      const latestScores = readScoresSnapshot();
+      writeScores({ ...latestScores, draws: latestScores.draws + 1 });
     }
-
-    setCurrentPlayer(currentPlayer === "X" ? "O" : "X");
   }
 
   function handleNewGame() {
-    setBoard(createEmptyBoard());
-    setCurrentPlayer("X");
+    const fresh = createInitialGame();
+    gameRef.current = fresh;
+    setGame(fresh);
   }
 
   function handleResetScores() {
-    persistScores(ZERO_SCORES);
+    writeScores(ZERO_SCORES);
   }
 
   const winningSet =
@@ -129,10 +182,10 @@ export function TicTacToeGame() {
                   aria-hidden="true"
                   className={cn(
                     "size-2 rounded-full",
-                    currentPlayer === "X" ? "bg-player-x" : "bg-player-o",
+                    game.currentPlayer === "X" ? "bg-player-x" : "bg-player-o",
                   )}
                 />
-                Player {currentPlayer}
+                Player {game.currentPlayer}
               </Badge>
             </>
           )}
@@ -143,7 +196,7 @@ export function TicTacToeGame() {
           aria-label="Tic-Tac-Toe board"
           className="grid grid-cols-3 gap-2.5 sm:gap-3"
         >
-          {board.map((cell, index) => {
+          {game.board.map((cell, index) => {
             const isWinning = winningSet?.has(index) ?? false;
             const locked = cell !== null || gameOver;
             return (
@@ -176,35 +229,28 @@ export function TicTacToeGame() {
           aria-label="Scoreboard"
           className="grid grid-cols-3 gap-2 text-center"
         >
-          <div
-            data-score-item="x"
-            className="flex flex-col gap-0.5 rounded-lg bg-player-x-soft px-3 py-2"
-          >
-            <span className="text-xs font-medium text-player-x">X wins</span>
-            <span className="font-mono text-xl font-semibold tabular-nums text-player-x">
-              {scores.xWins}
-            </span>
-          </div>
-          <div
-            data-score-item="draws"
-            className="flex flex-col gap-0.5 rounded-lg bg-muted/70 px-3 py-2"
-          >
-            <span className="text-xs font-medium text-muted-foreground">
-              Draws
-            </span>
-            <span className="font-mono text-xl font-semibold tabular-nums text-foreground">
-              {scores.draws}
-            </span>
-          </div>
-          <div
-            data-score-item="o"
-            className="flex flex-col gap-0.5 rounded-lg bg-player-o-soft px-3 py-2"
-          >
-            <span className="text-xs font-medium text-player-o">O wins</span>
-            <span className="font-mono text-xl font-semibold tabular-nums text-player-o">
-              {scores.oWins}
-            </span>
-          </div>
+          {SCORE_ITEMS.map((item) => (
+            <div
+              key={item.key}
+              data-score-item={item.id}
+              className={cn(
+                "flex flex-col gap-0.5 rounded-lg px-3 py-2",
+                item.containerClass,
+              )}
+            >
+              <span className={cn("text-xs font-medium", item.labelClass)}>
+                {item.label}
+              </span>
+              <span
+                className={cn(
+                  "font-mono text-xl font-semibold tabular-nums",
+                  item.valueClass,
+                )}
+              >
+                {scores[item.key]}
+              </span>
+            </div>
+          ))}
         </section>
       </CardContent>
 
