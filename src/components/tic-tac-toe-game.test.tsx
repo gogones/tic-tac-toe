@@ -206,3 +206,73 @@ describe("TicTacToeGame — Ticket 02: win and draw detection", () => {
     }
   });
 });
+
+describe("TicTacToeGame — Ticket 03: New Game reset", () => {
+  it("resets an in-progress board and returns the turn to Player X", async () => {
+    const user = userEvent.setup();
+    render(<TicTacToeGame />);
+
+    await playMoves(user, [[1, 1]]);
+    expect(screen.getByRole("status")).toHaveTextContent(/player o/i);
+
+    await user.click(screen.getByRole("button", { name: /^new game$/i }));
+
+    expect(screen.getByRole("status")).toHaveTextContent(/player x/i);
+    expect(getCell(1, 1)).toHaveAccessibleName("Row 1, Column 1, empty");
+    expect(getCell(1, 1)).not.toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("clears a won game, removes winning highlights, and lets play resume", async () => {
+    const user = userEvent.setup();
+    render(<TicTacToeGame />);
+
+    await playMoves(user, [
+      [1, 1],
+      [2, 1],
+      [1, 2],
+      [2, 2],
+      [1, 3],
+    ]);
+    expect(screen.getByRole("status")).toHaveTextContent(/player x wins/i);
+
+    await user.click(screen.getByRole("button", { name: /^new game$/i }));
+
+    expect(screen.getByRole("status")).toHaveTextContent(/player x/i);
+    for (let row = 1; row <= 3; row += 1) {
+      for (let col = 1; col <= 3; col += 1) {
+        expect(getCell(row, col)).toHaveAccessibleName(
+          `Row ${row}, Column ${col}, empty`,
+        );
+        expect(getCell(row, col)).not.toHaveAttribute("data-winning", "true");
+        expect(getCell(row, col)).not.toHaveAttribute("aria-disabled", "true");
+      }
+    }
+
+    await user.click(getCell(2, 2));
+    expect(getCell(2, 2)).toHaveAccessibleName("Row 2, Column 2, X");
+  });
+
+  it("clears a drawn game and unlocks all cells", async () => {
+    const user = userEvent.setup();
+    render(<TicTacToeGame />);
+
+    await playMoves(user, [
+      [1, 1],
+      [1, 2],
+      [1, 3],
+      [2, 3],
+      [2, 1],
+      [3, 1],
+      [2, 2],
+      [3, 3],
+      [3, 2],
+    ]);
+    expect(screen.getByRole("status")).toHaveTextContent(/draw/i);
+
+    await user.click(screen.getByRole("button", { name: /^new game$/i }));
+
+    expect(screen.getByRole("status")).toHaveTextContent(/player x/i);
+    expect(getCell(1, 1)).toHaveAccessibleName("Row 1, Column 1, empty");
+    expect(getCell(1, 1)).not.toHaveAttribute("aria-disabled", "true");
+  });
+});

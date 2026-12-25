@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { RotateCcw } from "lucide-react";
 import { cn } from "cn";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -40,6 +43,11 @@ export function TicTacToeGame() {
     nextBoard[index] = currentPlayer;
     setBoard(nextBoard);
     setCurrentPlayer(currentPlayer === "X" ? "O" : "X");
+  }
+
+  function handleNewGame() {
+    setBoard(createEmptyBoard());
+    setCurrentPlayer("X");
   }
 
   const winningSet =
@@ -121,6 +129,13 @@ export function TicTacToeGame() {
           })}
         </div>
       </CardContent>
+
+      <CardFooter className="justify-center">
+        <Button type="button" onClick={handleNewGame} size="lg" className="w-full sm:w-auto">
+          <RotateCcw data-icon="inline-start" aria-hidden="true" />
+          New Game
+        </Button>
+      </CardFooter>
     </Card>
   );
 }
