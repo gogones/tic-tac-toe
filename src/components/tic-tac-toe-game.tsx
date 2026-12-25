@@ -148,7 +148,7 @@ export function TicTacToeGame() {
     outcome.status === "won" ? new Set(outcome.winningLine) : null;
 
   return (
-    <Card className="w-full max-w-md shadow-sm">
+    <Card className="w-full max-w-[400px] shadow-sm">
       <CardHeader className="items-center text-center">
         <CardTitle>
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -158,7 +158,7 @@ export function TicTacToeGame() {
         <CardDescription>Two-player local match</CardDescription>
       </CardHeader>
 
-      <CardContent className="flex flex-col gap-5">
+      <CardContent className="flex flex-col gap-4">
         <div
           role="status"
           aria-live="polite"

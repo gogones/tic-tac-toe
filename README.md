@@ -44,7 +44,12 @@ Built iteratively using a spec-first, vertical-slice TDD workflow:
 - Specification: [`.scratch/tic-tac-toe/spec.md`](.scratch/tic-tac-toe/spec.md)
 - Tickets: [`.scratch/tic-tac-toe/issues/`](.scratch/tic-tac-toe/issues/)
 
-## Live Demo & Screenshots
+## Screenshots
 
-- **Live URL:** _Pending Vercel production deploy_
-- **Screenshots:** _To be added after deploy approval_
+| Initial Board | Win Highlight & Scoreboard | Draw | Mobile |
+| --- | --- | --- | --- |
+| ![Initial board](docs/screenshots/01-initial.png) | ![Winning line highlight](docs/screenshots/03-win.png) | ![Draw game](docs/screenshots/04-draw.png) | ![Mobile layout](docs/screenshots/05-mobile.png) |
+
+## Live Demo
+
+- **Live URL:** _Pending Vercel production deploy (`vercel login` required — or import this repo at [vercel.com/new](https://vercel.com/new))_
