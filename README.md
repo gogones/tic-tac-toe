@@ -52,4 +52,4 @@ Built iteratively using a spec-first, vertical-slice TDD workflow:
 
 ## Live Demo
 
-- **Live URL:** _Pending Vercel production deploy (`vercel login` required — or import this repo at [vercel.com/new](https://vercel.com/new))_
+- **Production URL:** [https://tic-tac-toe-snowy-seven-20.vercel.app](https://tic-tac-toe-snowy-seven-20.vercel.app)
