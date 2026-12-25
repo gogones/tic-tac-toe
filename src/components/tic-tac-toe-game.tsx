@@ -98,7 +98,9 @@ export function TicTacToeGame() {
     <Card className="w-full max-w-md shadow-sm">
       <CardHeader className="items-center text-center">
         <CardTitle>
-          <h1 className="text-2xl font-semibold tracking-tight">Tic-Tac-Toe</h1>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+            Tic-Tac-Toe
+          </h1>
         </CardTitle>
         <CardDescription>Two-player local match</CardDescription>
       </CardHeader>
@@ -109,29 +111,27 @@ export function TicTacToeGame() {
           aria-live="polite"
           aria-atomic="true"
           className={cn(
-            "flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium",
+            "flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors",
             outcome.status === "won"
               ? "bg-win-surface text-foreground ring-1 ring-win-ring"
               : "bg-muted/60",
           )}
         >
           {outcome.status === "won" ? (
-            <>
-              <span>Player {outcome.winner} wins!</span>
-            </>
+            <span>Player {outcome.winner} wins!</span>
           ) : outcome.status === "draw" ? (
             <span>It&apos;s a draw!</span>
           ) : (
             <>
               <span>Turn: </span>
-              <Badge
-                variant="secondary"
-                className={cn(
-                  currentPlayer === "X"
-                    ? "bg-player-x-soft text-player-x"
-                    : "bg-player-o-soft text-player-o",
-                )}
-              >
+              <Badge variant="outline">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "size-2 rounded-full",
+                    currentPlayer === "X" ? "bg-player-x" : "bg-player-o",
+                  )}
+                />
                 Player {currentPlayer}
               </Badge>
             </>
@@ -157,11 +157,11 @@ export function TicTacToeGame() {
                 className={cn(
                   "flex aspect-square items-center justify-center rounded-xl border bg-card shadow-xs transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
                   isWinning
-                    ? "border-win-ring bg-win-surface ring-2 ring-win-ring"
+                    ? "win-cell-animate border-win-ring bg-win-surface ring-2 ring-win-ring"
                     : "border-border",
                   locked
                     ? "cursor-default"
-                    : "cursor-pointer hover:bg-muted/70 active:scale-[0.98]",
+                    : "cursor-pointer hover:bg-muted/70 motion-safe:active:scale-[0.98]",
                 )}
               >
                 {cell ? <PlayerMark player={cell} /> : null}
