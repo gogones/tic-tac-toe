@@ -10,14 +10,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { PlayerMark, type Player } from "./player-mark";
-
-type CellValue = Player | null;
-
-const INITIAL_BOARD: readonly CellValue[] = Array.from(
-  { length: 9 },
-  () => null,
-);
+import {
+  type CellValue,
+  createEmptyBoard,
+  evaluateBoard,
+  type Player,
+} from "@/lib/game-rules";
+import { PlayerMark } from "./player-mark";
 
 function getCellLabel(index: number, value: CellValue): string {
   const row = Math.floor(index / 3) + 1;
@@ -26,11 +25,14 @@ function getCellLabel(index: number, value: CellValue): string {
 }
 
 export function TicTacToeGame() {
-  const [board, setBoard] = useState<CellValue[]>(() => [...INITIAL_BOARD]);
+  const [board, setBoard] = useState<CellValue[]>(createEmptyBoard);
   const [currentPlayer, setCurrentPlayer] = useState<Player>("X");
 
+  const outcome = evaluateBoard(board);
+  const gameOver = outcome.status !== "playing";
+
   function handleCellClick(index: number) {
-    if (board[index] !== null) {
+    if (board[index] !== null || gameOver) {
       return;
     }
 
@@ -39,6 +41,9 @@ export function TicTacToeGame() {
     setBoard(nextBoard);
     setCurrentPlayer(currentPlayer === "X" ? "O" : "X");
   }
+
+  const winningSet =
+    outcome.status === "won" ? new Set(outcome.winningLine) : null;
 
   return (
     <Card className="w-full max-w-md shadow-sm">
@@ -54,19 +59,34 @@ export function TicTacToeGame() {
           role="status"
           aria-live="polite"
           aria-atomic="true"
-          className="flex items-center justify-center gap-2 rounded-lg bg-muted/60 px-4 py-2.5 text-sm font-medium"
+          className={cn(
+            "flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium",
+            outcome.status === "won"
+              ? "bg-win-surface text-foreground ring-1 ring-win-ring"
+              : "bg-muted/60",
+          )}
         >
-          <span>Turn:</span>
-          <Badge
-            variant="secondary"
-            className={cn(
-              currentPlayer === "X"
-                ? "bg-player-x-soft text-player-x"
-                : "bg-player-o-soft text-player-o",
-            )}
-          >
-            Player {currentPlayer}
-          </Badge>
+          {outcome.status === "won" ? (
+            <>
+              <span>Player {outcome.winner} wins!</span>
+            </>
+          ) : outcome.status === "draw" ? (
+            <span>It&apos;s a draw!</span>
+          ) : (
+            <>
+              <span>Turn: </span>
+              <Badge
+                variant="secondary"
+                className={cn(
+                  currentPlayer === "X"
+                    ? "bg-player-x-soft text-player-x"
+                    : "bg-player-o-soft text-player-o",
+                )}
+              >
+                Player {currentPlayer}
+              </Badge>
+            </>
+          )}
         </div>
 
         <div
@@ -75,17 +95,22 @@ export function TicTacToeGame() {
           className="grid grid-cols-3 gap-2.5 sm:gap-3"
         >
           {board.map((cell, index) => {
-            const occupied = cell !== null;
+            const isWinning = winningSet?.has(index) ?? false;
+            const locked = cell !== null || gameOver;
             return (
               <button
                 key={index}
                 type="button"
                 aria-label={getCellLabel(index, cell)}
-                aria-disabled={occupied ? "true" : undefined}
+                aria-disabled={locked ? "true" : undefined}
+                data-winning={isWinning ? "true" : undefined}
                 onClick={() => handleCellClick(index)}
                 className={cn(
-                  "flex aspect-square items-center justify-center rounded-xl border border-border bg-card shadow-xs transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
-                  occupied
+                  "flex aspect-square items-center justify-center rounded-xl border bg-card shadow-xs transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+                  isWinning
+                    ? "border-win-ring bg-win-surface ring-2 ring-win-ring"
+                    : "border-border",
+                  locked
                     ? "cursor-default"
                     : "cursor-pointer hover:bg-muted/70 active:scale-[0.98]",
                 )}

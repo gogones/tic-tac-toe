@@ -69,3 +69,140 @@ describe("TicTacToeGame — Ticket 01: playable board and turns", () => {
     expect(getCell(1, 2)).toHaveAccessibleName("Row 1, Column 2, O");
   });
 });
+
+async function playMoves(
+  user: ReturnType<typeof userEvent.setup>,
+  moves: Array<[number, number]>,
+) {
+  for (const [row, col] of moves) {
+    await user.click(getCell(row, col));
+  }
+}
+
+describe("TicTacToeGame — Ticket 02: win and draw detection", () => {
+  it("detects a horizontal win for X, highlights winning cells, and locks empty cells", async () => {
+    const user = userEvent.setup();
+    render(<TicTacToeGame />);
+
+    await playMoves(user, [
+      [1, 1], // X
+      [2, 1], // O
+      [1, 2], // X
+      [2, 2], // O
+      [1, 3], // X wins row 1
+    ]);
+
+    expect(screen.getByRole("status")).toHaveTextContent(/player x wins/i);
+
+    for (const [row, col] of [
+      [1, 1],
+      [1, 2],
+      [1, 3],
+    ]) {
+      expect(getCell(row, col)).toHaveAttribute("data-winning", "true");
+    }
+    expect(getCell(2, 1)).not.toHaveAttribute("data-winning", "true");
+    expect(getCell(3, 3)).toHaveAttribute("aria-disabled", "true");
+
+    await user.click(getCell(3, 3));
+    expect(getCell(3, 3)).toHaveAccessibleName("Row 3, Column 3, empty");
+    expect(screen.getByRole("status")).toHaveTextContent(/player x wins/i);
+  });
+
+  it("detects a vertical win for O and marks the winning column", async () => {
+    const user = userEvent.setup();
+    render(<TicTacToeGame />);
+
+    await playMoves(user, [
+      [1, 1], // X
+      [1, 2], // O
+      [1, 3], // X
+      [2, 2], // O
+      [3, 1], // X
+      [3, 2], // O wins col 2
+    ]);
+
+    expect(screen.getByRole("status")).toHaveTextContent(/player o wins/i);
+    for (const [row, col] of [
+      [1, 2],
+      [2, 2],
+      [3, 2],
+    ]) {
+      expect(getCell(row, col)).toHaveAttribute("data-winning", "true");
+    }
+  });
+
+  it("detects a main diagonal win for X", async () => {
+    const user = userEvent.setup();
+    render(<TicTacToeGame />);
+
+    await playMoves(user, [
+      [1, 1], // X
+      [1, 2], // O
+      [2, 2], // X
+      [1, 3], // O
+      [3, 3], // X wins diagonal
+    ]);
+
+    expect(screen.getByRole("status")).toHaveTextContent(/player x wins/i);
+    for (const [row, col] of [
+      [1, 1],
+      [2, 2],
+      [3, 3],
+    ]) {
+      expect(getCell(row, col)).toHaveAttribute("data-winning", "true");
+    }
+  });
+
+  it("detects an anti-diagonal win for O", async () => {
+    const user = userEvent.setup();
+    render(<TicTacToeGame />);
+
+    await playMoves(user, [
+      [1, 1], // X
+      [1, 3], // O
+      [1, 2], // X
+      [2, 2], // O
+      [3, 3], // X
+      [3, 1], // O wins anti-diagonal
+    ]);
+
+    expect(screen.getByRole("status")).toHaveTextContent(/player o wins/i);
+    for (const [row, col] of [
+      [1, 3],
+      [2, 2],
+      [3, 1],
+    ]) {
+      expect(getCell(row, col)).toHaveAttribute("data-winning", "true");
+    }
+  });
+
+  it("detects a draw when all 9 cells are filled with no winner", async () => {
+    const user = userEvent.setup();
+    render(<TicTacToeGame />);
+
+    // Final board:
+    // X O X
+    // X X O
+    // O X O
+    await playMoves(user, [
+      [1, 1], // X
+      [1, 2], // O
+      [1, 3], // X
+      [2, 3], // O
+      [2, 1], // X
+      [3, 1], // O
+      [2, 2], // X
+      [3, 3], // O
+      [3, 2], // X
+    ]);
+
+    expect(screen.getByRole("status")).toHaveTextContent(/draw/i);
+    for (let row = 1; row <= 3; row += 1) {
+      for (let col = 1; col <= 3; col += 1) {
+        expect(getCell(row, col)).not.toHaveAttribute("data-winning", "true");
+        expect(getCell(row, col)).toHaveAttribute("aria-disabled", "true");
+      }
+    }
+  });
+});

@@ -1,6 +1,5 @@
 import { cn } from "cn";
-
-export type Player = "X" | "O";
+import type { Player } from "@/lib/game-rules";
 
 const X_GLYPH = (
   <svg
